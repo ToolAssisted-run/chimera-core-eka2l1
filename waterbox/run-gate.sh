@@ -525,6 +525,39 @@ else
 	fi
 fi
 
+# ---- turbo states, through Chimera's own runner --------------------------
+# A Turbo seek runs frames without drawing them and stores states on the way:
+# each must be the same bytes as a state stored after the same frames drawn
+# (Chimera's turbo states check). It needs a game whose picture changes, so
+# the user's own ROM and card, and CHIMERA_ROOT, a Chimera checkout with
+# build/meson-linux/chimera-run and this core's package in build/Cores.
+card="$root/tests/roms-local/FIFA 2005.rar"
+[ -f "$card" ] || card="$(ls "$root"/tests/roms-local/*.rar "$root"/tests/roms-local/*.zip 2>/dev/null | head -1)"
+crun="${CHIMERA_ROOT:-}/build/meson-linux/chimera-run"
+cpkg="${CHIMERA_ROOT:-}/build/Cores/eka2l1.chimeraCore"
+if [ ! -f "$rom" ] || [ -z "$card" ]; then
+	echo "SKIP turbo-states: no tests/roms-local/SYM.ROM and game (the user's to supply)"
+elif [ -z "${CHIMERA_ROOT:-}" ] || [ ! -x "$crun" ] || [ ! -f "$cpkg" ]; then
+	echo "SKIP turbo-states: needs CHIMERA_ROOT with build/meson-linux/chimera-run and build/Cores/eka2l1.chimeraCore"
+else
+	tw="$work/turbo"
+	mkdir -p "$tw"
+	cp "$card" "$tw/"
+	python3 -c "print('\n'.join(['|' + '.' * 21 + '|'] * 900))" > "$tw/still.movie"
+	"$crun" --new-project "$tw/turbo.chimeraProject" "$cpkg" "$tw/$(basename "$card")" "$tw/still.movie" \
+		--firmware sym.rom="$rom" > "$tw/make.log" 2>&1
+	"$crun" --project "$tw/turbo.chimeraProject" "$cpkg" --files "$tw" --firmware sym.rom="$rom" \
+		--check-turbo-states 300,600,900 > "$tw/check.log" 2>&1
+	trc=$?
+	tres="$(sed -n 's/^turbo-states frame \([0-9]*\): \(the same\|differs\).*/\1 \2/p' "$tw/check.log" | paste -sd, -)"
+	if [ "$trc" = 0 ] && [ "$(grep -c ': the same' "$tw/check.log")" = 3 ]; then
+		echo "PASS turbo-states ($(basename "$card")): states at frames 300, 600 and 900 are the same bytes drawn or not ($tres)"
+		pass=$((pass + 1))
+	else
+		echo "FAIL turbo-states ($(basename "$card")): ${tres:-no answer}; see $tw/check.log"; fail=$((fail + 1))
+	fi
+fi
+
 # ---- an EKA2 phone and an N-Gage 2.0 game ---------------------------------
 # A Symbian 9 phone is a ROM and an RPKG (the rest of its drive Z), and an
 # N-Gage 2.0 game is installed by the N-Gage application, which is firmware

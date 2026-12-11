@@ -780,3 +780,17 @@ binding to another name never fired, so those controls shipped unbound on the
 keyboard. Checked on a virtual display: with 1, Return, left Shift and Up held, Chimera
 reports Number1, Enter, Shift and Up. Left and right names stay beside the
 merged one, for a setup with the merging off.
+
+## 2026-12-11: Chimera's turbo states check
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way; each must be the
+same bytes as a state stored after the same frames drawn (the owner decided
+on 2026-12-10 that every core's test script checks this). This core has no
+`SetRenderingEnabled`: it draws every frame, so it passes as it is. With
+FIFA 2005 and this ROM, states at frames 300, 600 and 900 of 900 frames
+with nothing pressed (the picture changes between them) were the same
+bytes; the check's four runs took 66 s. The test script runs it as
+`turbo-states` when `CHIMERA_ROOT` has chimera-run and this core's package
+and `tests/roms-local` has `SYM.ROM` and a game; CI has neither, so there
+it says SKIP, like every check that needs the phone's ROM.
